@@ -1,0 +1,84 @@
+FROM node:20-bookworm-slim
+
+ARG PM2_VERSION=7.0.3
+ARG CODE_SERVER_VERSION=4.96.4
+ARG YARN_VERSION=1.22.22
+ARG CREATE_REACT_APP_VERSION=5.1.0
+ARG TARGETARCH
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    BIND_ADDR=0.0.0.0:8080 \
+    HOST=0.0.0.0 \
+    USER_DATA_DIR=/home/coder/.local/share/code-server \
+    WORKSPACE_PATH=/workspace \
+    PROCESSES_FILE=/etc/sandbox/ecosystem.config.cjs \
+    WORKSPACE_SEED_DIR=/usr/local/share/sandbox/seeds/react-app \
+    PROJECT_DIR=/workspace \ 
+    SANDBOX_STATE_DIR=/var/lib/sandbox \
+    SANDBOX_CACHE_DIR=/var/cache/sandbox \
+    SANDBOX_RUN_DIR=/run/sandbox \
+    SANDBOX_CONFIG_DIR=/etc/sandbox \
+    SANDBOX_LIBEXEC_DIR=/usr/local/libexec/sandbox 
+
+RUN mkdir -p \
+        "${SANDBOX_CONFIG_DIR}" \
+        "${PROJECT_DIR}" \
+        "${WORKSPACE_SEED_DIR}" \ 
+        "${SANDBOX_STATE_DIR}" \
+        "${SANDBOX_CACHE_DIR}" \
+        "${SANDBOX_RUN_DIR}" \
+        "${SANDBOX_LIBEXEC_DIR}" 
+
+# tini is PID 1 in the container. The other packages provide the tools used by
+# the workspace entrypoint and by the React development process.
+RUN apt-get update \
+    && apt-get install --no-install-recommends -y \
+        bash \
+        ca-certificates \
+        curl \
+        git \
+        tini \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN npm install --global --unsafe-perm=true "pm2@${PM2_VERSION}" \
+    && corepack enable \
+    && mkdir -p /opt/corepack \
+    && COREPACK_HOME=/opt/corepack corepack prepare "yarn@${YARN_VERSION}" --activate
+
+ENV COREPACK_HOME=/opt/corepack
+
+RUN curl --fail --silent --show-error --location \
+        "https://github.com/coder/code-server/releases/download/v${CODE_SERVER_VERSION}/code-server-${CODE_SERVER_VERSION}-linux-${TARGETARCH}.tar.gz" \
+        --output /tmp/code-server.tar.gz \
+    && tar -xzf /tmp/code-server.tar.gz -C /opt \
+    && ln -s \
+        "/opt/code-server-${CODE_SERVER_VERSION}-linux-${TARGETARCH}/bin/code-server" \
+        /usr/local/bin/code-server \
+    && rm /tmp/code-server.tar.gz
+
+# Generate the React workspace in a clean directory. CRA exposes `start` by
+# default, so add the `dev` alias used by the PM2 configuration below.
+RUN npx --yes "create-react-app@${CREATE_REACT_APP_VERSION}" \
+        ${WORKSPACE_SEED_DIR} \
+        --use-yarn \
+    && cd ${WORKSPACE_SEED_DIR} \
+    && npm pkg set scripts.dev="react-scripts start"
+
+COPY shared/scripts/code-server.sh ${SANDBOX_LIBEXEC_DIR}/code-server.sh
+COPY workspaces/react-app/start.sh ${SANDBOX_LIBEXEC_DIR}/start.sh
+COPY workspaces/react-app/ecosystem.config.cjs ${SANDBOX_CONFIG_DIR}/ecosystem.config.cjs
+
+RUN chmod 0755 \
+        ${SANDBOX_LIBEXEC_DIR}/code-server.sh \
+        ${SANDBOX_LIBEXEC_DIR}/start.sh \
+    && chmod 0644 "${SANDBOX_CONFIG_DIR}/ecosystem.config.cjs" \
+    && useradd --create-home --home-dir /home/coder --shell /bin/bash coder \
+    && mkdir -p "${USER_DATA_DIR}" \
+    && chown -R coder:coder /home/coder "${PROJECT_DIR}"
+
+USER coder
+WORKDIR ${WORKSPACE_PATH}
+
+EXPOSE 3000 8080
+
+ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/libexec/sandbox/start.sh"]
