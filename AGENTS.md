@@ -15,8 +15,11 @@ sandbox runtimes and providers.
 │       ├── ecosystem.config.cjs
 │       └── start.sh
 ├── shared/                     shared scripts and components
-│   └── scripts/
-│       └── code-server.sh
+│   ├── code-server/
+│   │   └── code-server.sh
+│   └── postgres/
+│       ├── postgres-init.sh
+│       └── postgres-init-db.sh
 ├── runtime/                    support for different sandbox runtimes
 │   └── daytona/
 │       └── build-snapshot.sh

@@ -13,21 +13,29 @@ ENV DEBIAN_FRONTEND=noninteractive \
     WORKSPACE_PATH=/workspace \
     PROCESSES_FILE=/etc/sandbox/ecosystem.config.cjs \
     WORKSPACE_SEED_DIR=/usr/local/share/sandbox/seeds/react-app \
-    PROJECT_DIR=/workspace \ 
+    PROJECT_DIR=/workspace \
     SANDBOX_STATE_DIR=/var/lib/sandbox \
     SANDBOX_CACHE_DIR=/var/cache/sandbox \
     SANDBOX_RUN_DIR=/run/sandbox \
     SANDBOX_CONFIG_DIR=/etc/sandbox \
-    SANDBOX_LIBEXEC_DIR=/usr/local/libexec/sandbox 
+    SANDBOX_LIBEXEC_DIR=/usr/local/libexec/sandbox \
+    POSTGRES_DATA_DIR=/var/lib/sandbox/postgres \
+    POSTGRES_SOCKET_DIR=/var/lib/sandbox/postgres \
+    POSTGRES_HOST=127.0.0.1 \
+    POSTGRES_PORT=5432 \
+    POSTGRES_USER=postgres \
+    POSTGRES_DB=app \
+    DATABASE_URL=postgresql://postgres@127.0.0.1:5432/app \
+    POSTGRES_LOCAL=true
 
 RUN mkdir -p \
         "${SANDBOX_CONFIG_DIR}" \
         "${PROJECT_DIR}" \
-        "${WORKSPACE_SEED_DIR}" \ 
+        "${WORKSPACE_SEED_DIR}" \
         "${SANDBOX_STATE_DIR}" \
         "${SANDBOX_CACHE_DIR}" \
         "${SANDBOX_RUN_DIR}" \
-        "${SANDBOX_LIBEXEC_DIR}" 
+        "${SANDBOX_LIBEXEC_DIR}"
 
 # tini is PID 1 in the container. The other packages provide the tools used by
 # the workspace entrypoint and by the React development process.
@@ -37,8 +45,15 @@ RUN apt-get update \
         ca-certificates \
         curl \
         git \
+        postgresql \
+        postgresql-client \
         tini \
     && rm -rf /var/lib/apt/lists/*
+
+RUN postgres_bin_dir="$(dirname "$(find /usr/lib/postgresql -type f -name postgres -print -quit)")" \
+    && ln -s "${postgres_bin_dir}/postgres" /usr/local/bin/postgres-server \
+    && ln -s "${postgres_bin_dir}/initdb" /usr/local/bin/postgres-initdb \
+    && ln -s "${postgres_bin_dir}/pg_ctl" /usr/local/bin/postgres-pg-ctl
 
 RUN npm install --global --unsafe-perm=true "pm2@${PM2_VERSION}" \
     && corepack enable \
@@ -64,17 +79,28 @@ RUN npx --yes "create-react-app@${CREATE_REACT_APP_VERSION}" \
     && cd ${WORKSPACE_SEED_DIR} \
     && npm pkg set scripts.dev="react-scripts start"
 
-COPY shared/scripts/code-server.sh ${SANDBOX_LIBEXEC_DIR}/code-server.sh
+COPY shared/code-server/code-server.sh ${SANDBOX_LIBEXEC_DIR}/code-server.sh
+COPY shared/postgres/postgres-init.sh ${SANDBOX_LIBEXEC_DIR}/postgres-init.sh
+COPY shared/postgres/postgres-init-db.sh ${SANDBOX_LIBEXEC_DIR}/postgres-init-db.sh
 COPY workspaces/react-app/start.sh ${SANDBOX_LIBEXEC_DIR}/start.sh
+COPY workspaces/react-app/seed-src-code.sh ${SANDBOX_LIBEXEC_DIR}/seed-src-code.sh
 COPY workspaces/react-app/ecosystem.config.cjs ${SANDBOX_CONFIG_DIR}/ecosystem.config.cjs
 
 RUN chmod 0755 \
         ${SANDBOX_LIBEXEC_DIR}/code-server.sh \
+        ${SANDBOX_LIBEXEC_DIR}/postgres-init.sh \
+        ${SANDBOX_LIBEXEC_DIR}/postgres-init-db.sh \
+        ${SANDBOX_LIBEXEC_DIR}/seed-src-code.sh \
         ${SANDBOX_LIBEXEC_DIR}/start.sh \
     && chmod 0644 "${SANDBOX_CONFIG_DIR}/ecosystem.config.cjs" \
     && useradd --create-home --home-dir /home/coder --shell /bin/bash coder \
     && mkdir -p "${USER_DATA_DIR}" \
-    && chown -R coder:coder /home/coder "${PROJECT_DIR}"
+    && chown -R coder:coder \
+        /home/coder \
+        "${PROJECT_DIR}" \
+        "${SANDBOX_STATE_DIR}" \
+        "${SANDBOX_CACHE_DIR}" \
+        "${SANDBOX_RUN_DIR}"
 
 USER coder
 WORKDIR ${WORKSPACE_PATH}
