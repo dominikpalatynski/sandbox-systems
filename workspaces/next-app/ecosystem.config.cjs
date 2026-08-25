@@ -1,5 +1,6 @@
-const workspacePath = process.env.WORKSPACE_PATH
-const sandboxRoot = process.env.SANDBOX_LIBEXEC_DIR
+const workspacePath = process.env.WORKSPACE_PATH || "/workspace"
+const sandboxRoot =
+  process.env.SANDBOX_LIBEXEC_DIR || "/usr/local/libexec/sandbox"
 const postgresDataDir =
   process.env.POSTGRES_DATA_DIR || "/var/lib/sandbox/postgres"
 const postgresSocketDir = process.env.POSTGRES_SOCKET_DIR || postgresDataDir
@@ -16,9 +17,19 @@ const postgresApp = {
   watch: false,
 }
 
+const cezarApp = {
+  name: "cezar",
+  cwd: workspacePath,
+  script: process.env.CEZAR_SCRIPT || `${sandboxRoot}/cezar.js`,
+  interpreter: "node",
+  autorestart: true,
+  watch: false,
+}
+
 module.exports = {
   apps: [
     ...(postgresIsLocal ? [postgresApp] : []),
+    cezarApp,
     {
       name: "yarn-dev",
       cwd: workspacePath,
