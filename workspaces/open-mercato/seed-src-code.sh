@@ -2,8 +2,8 @@
 
 set -Eeuo pipefail
 
-workspace_path="${WORKSPACE_PATH:?WORKSPACE_PATH must be set}"
-seed_dir="${WORKSPACE_SEED_DIR:?WORKSPACE_SEED_DIR must be set}"
+workspace_path="${PROJECT_DIR:?PROJECT_DIR must be set}"
+seed_dir="${SANDBOX_ROOT}/seeds/open-mercato"
 
 if [[ ! -f "${workspace_path}/package.json" ]]; then
   if [[ ! -f "${seed_dir}/package.json" ]]; then
@@ -15,11 +15,11 @@ if [[ ! -f "${workspace_path}/package.json" ]]; then
 fi
 
 postgres_local="${POSTGRES_LOCAL:-true}"
-postgres_data_dir="${POSTGRES_DATA_DIR:-${SANDBOX_STATE_DIR:-/var/lib/sandbox}/postgres}"
-postgres_socket_dir="${POSTGRES_SOCKET_DIR:-${postgres_data_dir}}"
+postgres_data_dir="${HOME}/.local/state/sandbox/postgres"
+postgres_socket_dir="${postgres_data_dir}"
 postgres_host="${POSTGRES_HOST:-127.0.0.1}"
 postgres_port="${POSTGRES_PORT:-5432}"
-postgres_ctl_bin="${POSTGRES_PG_CTL_BIN:-/usr/local/bin/postgres-pg-ctl}"
+postgres_ctl_bin="${SANDBOX_ROOT}/postgres-init/postgres-pg-ctl"
 database_url="${DATABASE_URL:?DATABASE_URL must be set}"
 
 if ! command -v psql >/dev/null 2>&1; then

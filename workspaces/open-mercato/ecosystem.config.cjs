@@ -1,16 +1,22 @@
-const workspacePath = process.env.WORKSPACE_PATH || "/workspace"
-const sandboxRoot =
-  process.env.SANDBOX_LIBEXEC_DIR || "/usr/local/libexec/sandbox"
-const postgresDataDir =
-  process.env.POSTGRES_DATA_DIR || "/var/lib/sandbox/postgres"
-const postgresSocketDir = process.env.POSTGRES_SOCKET_DIR || postgresDataDir
+const path = require("node:path")
+
+const projectDir = process.env.PROJECT_DIR || "/workspace/project"
+const sandboxRoot = process.env.SANDBOX_ROOT || "/opt/sandbox"
+const stateDir = path.join(
+  process.env.HOME || "/home/sandbox-systems",
+  ".local",
+  "state",
+  "sandbox",
+)
+const postgresDataDir = path.join(stateDir, "postgres")
+const postgresSocketDir = postgresDataDir
 const postgresHost = process.env.POSTGRES_HOST || "127.0.0.1"
 const postgresPort = process.env.POSTGRES_PORT || "5432"
 const postgresIsLocal = process.env.POSTGRES_LOCAL !== "false"
 
 const postgresApp = {
   name: "postgres",
-  script: process.env.POSTGRES_SERVER_BIN || "/usr/local/bin/postgres-server",
+  script: `${sandboxRoot}/postgres-init/postgres-server`,
   args: `-D ${postgresDataDir} -h ${postgresHost} -p ${postgresPort} -k ${postgresSocketDir}`,
   interpreter: "none",
   autorestart: true,
@@ -19,8 +25,8 @@ const postgresApp = {
 
 const cezarApp = {
   name: "cezar",
-  cwd: workspacePath,
-  script: process.env.CEZAR_SCRIPT || `${sandboxRoot}/cezar.js`,
+  cwd: projectDir,
+  script: `${sandboxRoot}/cezar/cezar.js`,
   interpreter: "node",
   autorestart: true,
   watch: false,
@@ -32,7 +38,7 @@ module.exports = {
     cezarApp,
     {
       name: "yarn-dev",
-      cwd: workspacePath,
+      cwd: projectDir,
       script: "yarn",
       args: "dev",
       interpreter: "none",
@@ -49,16 +55,15 @@ module.exports = {
     },
     {
       name: "code-server",
-      cwd: workspacePath,
-      script:
-        process.env.CODE_SERVER_SCRIPT || `${sandboxRoot}/code-server.sh`,
+      cwd: projectDir,
+      script: `${sandboxRoot}/code-server/code-server.sh`,
       interpreter: "none",
       autorestart: true,
       watch: false,
       env: {
         BIND_ADDR: process.env.BIND_ADDR,
         USER_DATA_DIR: process.env.USER_DATA_DIR,
-        WORKSPACE_PATH: workspacePath,
+        PROJECT_DIR: projectDir,
       },
     },
   ],

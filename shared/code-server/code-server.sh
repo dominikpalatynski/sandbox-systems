@@ -2,7 +2,7 @@
 
 set -Eeuo pipefail
 
-exec code-server \
+exec "${SANDBOX_ROOT}/code-server/bin/code-server" \
   --bind-addr "${BIND_ADDR}" \
   --auth none \
   --user-data-dir "${USER_DATA_DIR}" \
@@ -12,4 +12,4 @@ exec code-server \
   --disable-workspace-trust \
   --app-name sandbox-systems-app \
   --welcome-text 'sandbox-systems Editor' \
-  "${WORKSPACE_PATH}"
+  "${PROJECT_DIR}"

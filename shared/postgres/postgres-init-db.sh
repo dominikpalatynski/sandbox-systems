@@ -8,8 +8,8 @@ set -Eeuo pipefail
 : "${DATABASE_URL:?DATABASE_URL must be set}"
 
 POSTGRES_LOCAL="${POSTGRES_LOCAL:-true}"
-POSTGRES_DATA_DIR="${POSTGRES_DATA_DIR:-${SANDBOX_STATE_DIR:-/var/lib/sandbox}/postgres}"
-POSTGRES_SOCKET_DIR="${POSTGRES_SOCKET_DIR:-$POSTGRES_DATA_DIR}"
+postgres_data_dir="${HOME}/.local/state/sandbox/postgres"
+postgres_socket_dir="$postgres_data_dir"
 POSTGRES_HOST="${POSTGRES_HOST:-127.0.0.1}"
 POSTGRES_PORT="${POSTGRES_PORT:-5432}"
 POSTGRES_USER="${POSTGRES_USER:-postgres}"
@@ -45,7 +45,7 @@ postgres_ctl_bin=""
 cleanup() {
   if [[ "$temporary_server_started" == true ]]; then
     "$postgres_ctl_bin" \
-      -D "$POSTGRES_DATA_DIR" \
+      -D "$postgres_data_dir" \
       -m fast \
       -w stop >/dev/null
   fi
@@ -54,12 +54,12 @@ cleanup() {
 trap cleanup EXIT
 
 if [[ "$POSTGRES_LOCAL" == true ]]; then
-  if ! initdb_bin="$(resolve_command "${POSTGRES_INITDB_BIN:-/usr/local/bin/postgres-initdb}")"; then
+  if ! initdb_bin="$(resolve_command "${SANDBOX_ROOT}/postgres-init/postgres-initdb")"; then
     echo "PostgreSQL initdb was not found." >&2
     exit 127
   fi
 
-  if ! postgres_ctl_bin="$(resolve_command "${POSTGRES_PG_CTL_BIN:-/usr/local/bin/postgres-pg-ctl}")"; then
+  if ! postgres_ctl_bin="$(resolve_command "${SANDBOX_ROOT}/postgres-init/postgres-pg-ctl")"; then
     echo "PostgreSQL pg_ctl was not found." >&2
     exit 127
   fi
@@ -74,22 +74,22 @@ if [[ "$POSTGRES_LOCAL" == true ]]; then
     exit 64
   fi
 
-  mkdir -p -- "$POSTGRES_DATA_DIR"
-  mkdir -p -- "$POSTGRES_SOCKET_DIR"
+  mkdir -p -- "$postgres_data_dir"
+  mkdir -p -- "$postgres_socket_dir"
 
-  if [[ ! -f "$POSTGRES_DATA_DIR/PG_VERSION" ]]; then
+  if [[ ! -f "$postgres_data_dir/PG_VERSION" ]]; then
     "$initdb_bin" \
       --auth-host=trust \
       --auth-local=trust \
       --username="$POSTGRES_USER" \
-      --pgdata="$POSTGRES_DATA_DIR"
+      --pgdata="$postgres_data_dir"
   fi
 
-  if ! "$postgres_ctl_bin" -D "$POSTGRES_DATA_DIR" status >/dev/null 2>&1; then
+  if ! "$postgres_ctl_bin" -D "$postgres_data_dir" status >/dev/null 2>&1; then
     "$postgres_ctl_bin" \
-      -D "$POSTGRES_DATA_DIR" \
-      -l "$POSTGRES_DATA_DIR/postgres-init.log" \
-      -o "-h ${POSTGRES_HOST} -p ${POSTGRES_PORT} -k ${POSTGRES_SOCKET_DIR}" \
+      -D "$postgres_data_dir" \
+      -l "$postgres_data_dir/postgres-init.log" \
+      -o "-h ${POSTGRES_HOST} -p ${POSTGRES_PORT} -k ${postgres_socket_dir}" \
       -w start
     temporary_server_started=true
   fi

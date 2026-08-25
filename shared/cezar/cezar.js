@@ -6,16 +6,14 @@ const net = require("net");
 const path = require("path");
 const { spawn } = require("child_process");
 
-const workspacePath = process.env.WORKSPACE_PATH || "/workspace";
+const projectDir = process.env.PROJECT_DIR || "/workspace/project";
 const publicPort = Number(process.env.CEZAR_PORT || 4321);
 const target = Number(process.env.CEZAR_INTERNAL_PORT || 14321);
 const cezarVersion = String(process.env.CEZ_VERSION || "0.9.2").trim();
-const npmCache =
-  process.env.npm_config_cache ||
-  process.env.NPM_CONFIG_CACHE ||
-  path.join(process.env.SANDBOX_CACHE_DIR || "/var/cache/sandbox", "npm");
-const logDir = process.env.SANDBOX_LOG_DIR || "/var/log/sandbox";
-const logFile = process.env.CEZAR_LOG_FILE || path.join(logDir, "cezar.log");
+const userHome = process.env.HOME || "/home/sandbox-systems";
+const npmCache = path.join(userHome, ".cache", "sandbox", "npm");
+const logDir = path.join(userHome, ".local", "state", "sandbox", "logs");
+const logFile = path.join(logDir, "cezar.log");
 
 if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(cezarVersion)) {
   throw new Error(
@@ -62,7 +60,7 @@ spawn(
     String(target),
     "--no-open",
     "--repo",
-    workspacePath,
+    projectDir,
   ],
   {
     env: {

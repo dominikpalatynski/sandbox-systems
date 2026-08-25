@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+
+set -Eeuo pipefail
+
+postgres_bin_dir="$(dirname "$(find /usr/lib/postgresql -type f -name pg_ctl -print -quit)")"
+exec "${postgres_bin_dir}/pg_ctl" "$@"

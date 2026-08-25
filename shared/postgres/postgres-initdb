@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+
+set -Eeuo pipefail
+
+postgres_bin_dir="$(dirname "$(find /usr/lib/postgresql -type f -name initdb -print -quit)")"
+exec "${postgres_bin_dir}/initdb" "$@"
